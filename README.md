@@ -36,11 +36,16 @@ All local testing below was captured on **Apple M4 (16 GB)** paired with **WinMa
 | --- | --- |
 | ![Balcony ~50 FPS](Assets/balcony-50fps.png) | ![City driving ~33 FPS](Assets/city-driving-33fps.png) |
 
-Gameplay capture (Apple M4 · 16 GB, `WinMac-M4` `54821e1`):
-
-[![I Built a Native Launcher to Run GTA 6 on M4 MacBook Pro](https://img.youtube.com/vi/VmIHM3TgwIQ/hqdefault.jpg)](https://youtube.com/shorts/VmIHM3TgwIQ)
-
-[Watch on YouTube](https://youtube.com/shorts/VmIHM3TgwIQ)
+<div align="center">
+  <p><strong>Gameplay Capture</strong> · Apple M4 (16 GB) · <code>WinMac-M4</code> <code>54821e1</code></p>
+  <a href="https://youtube.com/shorts/VmIHM3TgwIQ">
+    <img src="https://img.youtube.com/vi/VmIHM3TgwIQ/hqdefault.jpg" alt="M4Vice Gameplay Demo" width="380" />
+  </a>
+  <br /><br />
+  <a href="https://youtube.com/shorts/VmIHM3TgwIQ">
+    <img src="https://img.shields.io/badge/Watch_Gameplay_Short-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch on YouTube" />
+  </a>
+</div>
 
 ## Mac Compatibility
 
