@@ -4,7 +4,7 @@ A native macOS launcher for **WinMac-M4** (`54821e1`) on Apple Silicon, tuned ar
 
 [Download v1.0.0 DMG](#quick-start--installation) · [Quick Start](#quick-start--installation) · [Benchmarks](#benchmarks--screenshots) · [Compatibility](#mac-compatibility) · [Credits](#credits--disclaimers)
 
-![M4Vice Dashboard](assets/dashboard.png)
+![M4Vice Dashboard](Assets/dashboard.png)
 
 ## Why I Built M4Vice
 
@@ -21,7 +21,7 @@ I built **M4Vice** so I could keep my working `WinMac-M4` setup reproducible, ba
 - **Simultaneous Input Default:** Leaves `WINMAC_KEYMAP` unset (`auto`) so `play-main-mac.sh` defaults to `pc` + `WINMAC_ONE_PAD=1`, keeping controller and keyboard/mouse usable together (`xbox` remains available in the picker as an explicit override that sets `WINMAC_ONE_PAD=0`).
 - **Backups & Guardrails:** Snapshot exports, benchmark logs, dry-run inspection, and preset lock tests.
 
-![Graphics & Presets — For This Mac Banner](assets/graphics-presets-for-this-mac.png)
+![Graphics & Presets — For This Mac Banner](Assets/graphics-presets-for-this-mac.png)
 
 ## Benchmarks & Screenshots
 
@@ -34,7 +34,7 @@ All local testing below was captured on a **14-inch M4 MacBook Pro (16 GB)** pai
 
 | Balcony (~50 FPS) | Highway Driving (~33 FPS) |
 | --- | --- |
-| ![Balcony ~50 FPS](assets/balcony-50fps.png) | ![City driving ~33 FPS](assets/city-driving-33fps.png) |
+| ![Balcony ~50 FPS](Assets/balcony-50fps.png) | ![City driving ~33 FPS](Assets/city-driving-33fps.png) |
 
 > **Gameplay clip:** Upload your short phone capture to the GitHub Release notes or embed it directly in the README editor once available.
 
