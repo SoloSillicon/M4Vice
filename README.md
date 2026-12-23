@@ -10,6 +10,9 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/SoloSillicon/M4Vice?style=for-the-badge&color=6e7681" alt="MIT License" />
   </a>
+  <a href="https://www.instagram.com/solosillicon/">
+    <img src="https://img.shields.io/badge/Instagram-@solosillicon-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram" />
+  </a>
 </div>
 
 # M4Vice
