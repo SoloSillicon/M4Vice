@@ -36,7 +36,7 @@ All local testing below was captured on **Apple M4 (16 GB)** paired with **WinMa
 | --- | --- |
 | ![Balcony ~50 FPS](Assets/balcony-50fps.png) | ![City driving ~33 FPS](Assets/city-driving-33fps.png) |
 
-> **Gameplay clip:** Upload your short phone capture to the GitHub Release notes or embed it directly in the README editor once available.
+Gameplay capture (Apple M4 · 16 GB, `WinMac-M4` `54821e1`): [Watch on YouTube](https://youtu.be/VIDEO_ID)
 
 ## Mac Compatibility
 
