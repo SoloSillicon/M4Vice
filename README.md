@@ -1,3 +1,17 @@
+<div align="center">
+  <a href="https://github.com/SoloSillicon/M4Vice/releases/latest">
+    <img src="https://img.shields.io/github/v/release/SoloSillicon/M4Vice?style=for-the-badge&color=ff5e7e" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/SoloSillicon/M4Vice/releases">
+    <img src="https://img.shields.io/github/downloads/SoloSillicon/M4Vice/total?style=for-the-badge&color=00c2ff" alt="Downloads" />
+  </a>
+  <img src="https://img.shields.io/badge/macOS-Apple_Silicon-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Apple Silicon" />
+  <img src="https://img.shields.io/badge/Swift-FA7343?style=for-the-badge&logo=swift&logoColor=white" alt="Swift" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/SoloSillicon/M4Vice?style=for-the-badge&color=6e7681" alt="MIT License" />
+  </a>
+</div>
+
 # M4Vice
 
 A native macOS launcher for **WinMac-M4** (`54821e1`) on Apple Silicon, tuned around **Apple M4 (16 GB unified memory)** with **For This Mac** hardware-tier auto-detection, **For M4 Mac** (~50 FPS target), and **M4 Mac Performance** (lower hitches / calm foliage).
@@ -66,6 +80,36 @@ Performance varies heavily by macOS version, thermal headroom, shader state, and
    - Right-click **`M4Vice.app`** → **Open**, or run `xattr -dr com.apple.quarantine /Applications/M4Vice.app`.
 3. Open **M4Vice**, select your local **`WinMac-M4`** checkout and your own compatible game executable.
 4. Apply **For This Mac** in **Graphics & Presets** (or pick **For M4 Mac** / **M4 Mac Performance** on the Dashboard), run **Dry Run** to verify flags, and launch.
+
+## FAQ
+
+<details>
+<summary><strong>macOS says "M4Vice.app is damaged" or can't be opened</strong></summary>
+
+`v1.0.0` is ad-hoc signed and not Apple-notarized. Right-click **`M4Vice.app`** → **Open**, or run:
+```bash
+xattr -dr com.apple.quarantine /Applications/M4Vice.app
+```
+</details>
+
+<details>
+<summary><strong>Does M4Vice include GTA VI game files or WinMac-M4?</strong></summary>
+
+No. M4Vice is strictly a native macOS launcher, preset optimizer, and telemetry wrapper. Point it at your own local `WinMac-M4` checkout and legally owned game executable.
+</details>
+
+<details>
+<summary><strong>Which Macs are supported?</strong></summary>
+
+Any Apple Silicon Mac (M1–M4). The **For M4 Mac** and **M4 Mac Performance** presets are tuned and verified on a 14-inch Apple M4 MacBook Pro (16 GB), with auto-tuned fallback tiers for 8 GB–36 GB+ rigs.
+</details>
+
+## Roadmap (`v1.1`)
+
+- [ ] Live FPS, GPU, and thermal telemetry HUD
+- [ ] One-click shader cache reset & backup
+- [ ] Built-in update checker for new GitHub Releases
+- [ ] Expanded multi-chip community benchmark presets
 
 ## Credits & Disclaimer
 
