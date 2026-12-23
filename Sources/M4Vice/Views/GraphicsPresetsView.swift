@@ -419,13 +419,21 @@ struct GraphicsPresetsView: View {
         return HStack(spacing: 12) {
             Image(systemName: iconName)
                 .foregroundStyle(iconColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("For This Mac · \(profile.badgeText)")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(Color.m4OffWhite)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text("For This Mac · \(profile.badgeText)")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Color.m4OffWhite)
+                    Text(profile.tierLabel)
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background((profile.hasLimitedMemoryHeadroom ? Color.m4WarmCandlelight : theme.accentToken.color).opacity(0.16), in: Capsule())
+                        .foregroundStyle(profile.hasLimitedMemoryHeadroom ? Color.m4WarmCandlelight : theme.accentToken.color)
+                }
                 Text("Recommended: \(profile.recommendedPreset.displayName) — \(profile.reason)")
                     .font(.caption)
-                    .foregroundStyle(Color.m4OffWhite.opacity(0.7))
+                    .foregroundStyle(Color.m4OffWhite.opacity(0.72))
             }
             Spacer()
             Button("Apply for This Mac") {
@@ -434,9 +442,9 @@ struct GraphicsPresetsView: View {
             .buttonStyle(.bordered)
             .tint(theme.accentToken.color)
             .controlSize(.small)
-            if state.config.preset != profile.fallbackPreset {
-                Button("Use \(profile.fallbackPreset.displayName)") {
-                    state.selectPreset(profile.fallbackPreset)
+            if state.config.preset != .calmTrees {
+                Button("Use M4 Mac Performance") {
+                    state.selectPreset(.calmTrees)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)

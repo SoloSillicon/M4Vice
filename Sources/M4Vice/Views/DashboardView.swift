@@ -19,6 +19,7 @@ struct DashboardView: View {
                 if state.isGameRunning || state.liveMetrics.realFPS != nil {
                     liveMetricsCard(theme: theme)
                 }
+                m4RecommendedSection(theme: theme)
                 officialPresetsSection(theme: theme)
                 quickActionsStrip(theme: theme)
                 if showLabPresets {
@@ -305,6 +306,74 @@ struct DashboardView: View {
         }
         .padding(14)
         .m4Card(theme: theme)
+    }
+
+    // MARK: - WinMac-M4 Recommended Presets (2-Column Grid)
+
+    private func m4RecommendedSection(theme: SeasonalTheme) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Recommended for WinMac-M4 (54821e1)")
+                    .font(.headline)
+                    .foregroundStyle(Color.m4OffWhite)
+                Spacer()
+                Text("WINMAC_KEYMAP=auto · governor=0")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(Color.m4OffWhite.opacity(0.55))
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                ForEach(PresetID.m4RecommendedPresets, id: \.self) { id in
+                    recommendedPresetCard(id, theme: theme)
+                }
+            }
+        }
+    }
+
+    private func recommendedPresetCard(_ id: PresetID, theme: SeasonalTheme) -> some View {
+        let isSelected = state.config.preset == id
+        let isHovered = hoveredPreset == id
+        let cfg = LaunchConfig.preset(id)
+        let badgeText = (id == .smoothCrisp) ? "Verified" : "Low Hitch"
+
+        return Button {
+            state.selectPreset(id)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(id.displayName)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Color.m4OffWhite)
+                    Spacer()
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.callout)
+                            .foregroundStyle(theme.accentToken.color)
+                    }
+                }
+                Text(id.compactSubtitle)
+                    .font(.caption2)
+                    .foregroundStyle(Color.m4OffWhite.opacity(0.68))
+                    .lineLimit(2)
+                HStack(spacing: 6) {
+                    pillTag("720p", accent: false, theme: theme)
+                    pillTag(cfg.presentFilter.rawValue, accent: false, theme: theme)
+                    pillTag(cfg.fixBlinkingTrees ? "cull=1" : "cull=0", accent: id == .smoothCrisp, theme: theme)
+                    pillTag(String(format: "%.2f/%.2f/%.2f", cfg.drawScale, cfg.crowdDensity, cfg.trafficDensity), accent: false, theme: theme)
+                    pillTag(badgeText, accent: id == .smoothCrisp, theme: theme)
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .m4Card(theme: theme, highlighted: isSelected)
+        }
+        .buttonStyle(.plain)
+        .scaleEffect(isHovered ? 1.008 : 1.0)
+        .animation(.easeInOut(duration: 0.16), value: isHovered)
+        .animation(.easeInOut(duration: 0.18), value: isSelected)
+        .onHover { hovering in
+            hoveredPreset = hovering ? id : (hoveredPreset == id ? nil : hoveredPreset)
+        }
     }
 
     // MARK: - 4 Official Presets

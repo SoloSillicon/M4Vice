@@ -57,10 +57,18 @@ public enum PresetHealthCheckService {
     public static func run(
         config: LaunchConfig,
         supportedFlags: Set<String>,
-        backupFolderURL: URL = SaveBackupManager.backupFolderURL
+        backupFolderURL: URL = SaveBackupManager.backupFolderURL,
+        settingsIniValues: SettingsIniValues? = nil,
+        backendCommit: String? = nil
     ) async -> HealthCheckReport {
         await Task.detached(priority: .userInitiated) {
-            runSync(config: config, supportedFlags: supportedFlags, backupFolderURL: backupFolderURL)
+            runSync(
+                config: config,
+                supportedFlags: supportedFlags,
+                backupFolderURL: backupFolderURL,
+                settingsIniValues: settingsIniValues,
+                backendCommit: backendCommit
+            )
         }.value
     }
 
@@ -68,7 +76,9 @@ public enum PresetHealthCheckService {
         config: LaunchConfig,
         supportedFlags: Set<String>,
         backupFolderURL: URL = SaveBackupManager.backupFolderURL,
-        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path
+        homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path,
+        settingsIniValues: SettingsIniValues? = nil,
+        backendCommit: String? = nil
     ) -> HealthCheckReport {
         let fm = FileManager.default
         var items: [HealthCheckItem] = []
@@ -212,6 +222,46 @@ public enum PresetHealthCheckService {
                 status: .fail,
                 detail: "Not writable: \(backupDisplay)",
                 fixSuggestion: "Check folder permissions for ~/Documents/M4Vice-Backups/ in Finder or System Settings."
+            ))
+        }
+
+        // 5. settings.ini present_filter override check
+        let resolvedIni = settingsIniValues ?? (try? SettingsIniManager.read(from: config.settingsIniPath))
+        if let ini = resolvedIni {
+            let iniFilter = ini.presentFilter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let presetFilter = config.presentFilter.rawValue.lowercased()
+            if !iniFilter.isEmpty && iniFilter != "default" && iniFilter != presetFilter {
+                items.append(HealthCheckItem(
+                    id: "settings-ini-override",
+                    title: "settings.ini Override",
+                    status: .warning,
+                    detail: "settings.ini sets present_filter = \(iniFilter), silently overriding preset's \(presetFilter).",
+                    fixSuggestion: "Click \"Set present_filter = default\" so the active preset controls window scaling."
+                ))
+            } else {
+                items.append(HealthCheckItem(
+                    id: "settings-ini-override",
+                    title: "settings.ini Override",
+                    status: .pass,
+                    detail: iniFilter == "default"
+                        ? "present_filter = default (preset env var takes effect)."
+                        : "settings.ini matches preset (\(presetFilter))."
+                ))
+            }
+        }
+
+        // 6. Legacy WinMac-16GB (c5e5aa9) backend compatibility check
+        let backendName = URL(fileURLWithPath: config.winMacRepoPath).lastPathComponent
+        let isLegacy16GB = backendName.lowercased() == "winmac-16gb"
+            || backendCommit == DiscoveredCapabilities.winMacCommit
+            || (!supportedFlags.isEmpty && !supportedFlags.contains("WINMAC_WAIT_FOR_CULL") && supportedFlags.contains("WINMAC_DRAIN_BEFORE"))
+        if isLegacy16GB {
+            items.append(HealthCheckItem(
+                id: "backend-compat",
+                title: "Backend Compatibility",
+                status: .warning,
+                detail: "\(backendName) (\(backendCommit ?? DiscoveredCapabilities.winMacCommit)) ignores WINMAC_OUTPUT (forcing 1920x1080 MetalFX output), queues 5,259 early pipelines, and runs slower than WinMac-M4 (54821e1).",
+                fixSuggestion: "Switch to WinMac-M4 (54821e1 · main + PR #546) for verified 720p/936p FPS and WINMAC_WAIT_FOR_CULL support."
             ))
         }
 

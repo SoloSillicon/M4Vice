@@ -10,20 +10,27 @@ public enum WinMacDiscovery {
         let games: [Game]?
     }
 
+    public static func preferredDefaultRepoPath() -> String {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: DiscoveredCapabilities.defaultM4RepoPath) {
+            return DiscoveredCapabilities.defaultM4RepoPath
+        }
+        return DiscoveredCapabilities.winMacRepoPath
+    }
+
     public static func defaultBackendProfiles(additional: [BackendProfile] = []) -> [BackendProfile] {
-        var profiles: [BackendProfile] = [
-            BackendProfile(
-                name: "WinMac-16GB (Dhwaj1108 c5e5aa9)",
-                path: DiscoveredCapabilities.winMacRepoPath
-            )
-        ]
+        var profiles: [BackendProfile] = []
         let fm = FileManager.default
         if fm.fileExists(atPath: DiscoveredCapabilities.defaultM4RepoPath) {
             profiles.append(BackendProfile(
-                name: "WinMac-M4 (main + PR #546)",
+                name: "WinMac-M4 (54821e1 · main + PR #546)",
                 path: DiscoveredCapabilities.defaultM4RepoPath
             ))
         }
+        profiles.append(BackendProfile(
+            name: "WinMac-16GB (Dhwaj1108 c5e5aa9)",
+            path: DiscoveredCapabilities.winMacRepoPath
+        ))
         if fm.fileExists(atPath: DiscoveredCapabilities.defaultUpstreamRepoPath) {
             profiles.append(BackendProfile(
                 name: "WinMac-Upstream (sahib453)",
@@ -70,25 +77,26 @@ public enum WinMacDiscovery {
             return []
         }
 
-        // Fast path: git grep across repo source/scripts (strictly read-only)
+        // Fast path: git grep across repo source/scripts (strictly read-only).
+        // Avoid `\b` because macOS BSD `git grep -E` does not treat `\b` as a word boundary.
+        // Instead, extract full identifier tokens with relevant prefixes and match exact names in Swift.
         if fm.fileExists(atPath: repoPath + "/.git") {
             var found = Set<String>()
-            let candidates = DiscoveredCapabilities.allKnownControllableFlags + ["useResidencySet"]
-            // Single git grep call with -oE to match any known flag name in crates/, apps/, tools/
-            let pattern = candidates.joined(separator: "|")
+            let candidates = Set(DiscoveredCapabilities.allKnownControllableFlags + ["useResidencySet"])
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            proc.arguments = ["-C", repoPath, "grep", "-hoE", "\\b(\(pattern))\\b", "--", "crates", "apps", "tools"]
+            proc.arguments = ["-C", repoPath, "grep", "-hoE", "(WINMAC_|PIXELRUSH_|RAYS|useResidencySet)[A-Za-z0-9_]*", "--", "crates", "apps", "tools"]
             let pipe = Pipe()
             proc.standardOutput = pipe
             proc.standardError = Pipe()
             if (try? proc.run()) != nil {
-                proc.waitUntilExit()
+                // Read stdout to EOF before waitUntilExit() so large git grep output can never deadlock the 64 KB pipe buffer.
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                proc.waitUntilExit()
                 if let out = String(data: data, encoding: .utf8), !out.isEmpty {
                     for line in out.split(whereSeparator: \.isNewline) {
                         let token = line.trimmingCharacters(in: .whitespaces)
-                        if !token.isEmpty {
+                        if candidates.contains(token) {
                             found.insert(token)
                         }
                     }

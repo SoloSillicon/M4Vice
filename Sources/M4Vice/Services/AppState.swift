@@ -123,6 +123,7 @@ final class AppState {
     private var launchedProcess: Process?
 
     private static let configDefaultsKey = "M4Vice.SavedLaunchConfig.v7"
+    private static let legacyConfigDefaultsKeys = ["M4Vice.SavedLaunchConfig.v6", "M4Vice.SavedLaunchConfig.v5"]
     private static let themeDefaultsKey = "M4Vice.SeasonalThemePreference.v1"
     private static let snowfallDefaultsKey = "M4Vice.SnowfallMode.v1"
     private static let betterDisplayOptInKey = "M4Vice.EnableBetterDisplay.v1"
@@ -136,8 +137,13 @@ final class AppState {
         if let data = UserDefaults.standard.data(forKey: Self.configDefaultsKey),
            let decoded = try? JSONDecoder().decode(LaunchConfig.self, from: data) {
             self.config = decoded
+        } else if let migrated = Self.migrateLegacyConfig() {
+            self.config = migrated
+            if let data = try? JSONEncoder().encode(migrated) {
+                UserDefaults.standard.set(data, forKey: Self.configDefaultsKey)
+            }
         } else {
-            self.config = LaunchConfig.preset(.balanced936p)
+            self.config = LaunchConfig.preset(.smoothCrisp)
         }
         if let rawTheme = UserDefaults.standard.string(forKey: Self.themeDefaultsKey),
            let pref = SeasonalThemePreference(rawValue: rawTheme) {
@@ -211,12 +217,52 @@ final class AppState {
         }
         let currentConfig = config
         let supportedFlags = discovery.supportedFlags
+        let currentIni = currentSettingsIni
+        let commit = discovery.winMacCommit
         Task { [weak self] in
-            let report = await PresetHealthCheckService.run(config: currentConfig, supportedFlags: supportedFlags)
+            let report = await PresetHealthCheckService.run(
+                config: currentConfig,
+                supportedFlags: supportedFlags,
+                settingsIniValues: currentIni,
+                backendCommit: commit
+            )
             guard let self else { return }
             self.healthCheckReport = report
             self.isRunningHealthCheck = false
         }
+    }
+
+    func clearPresentFilterOverrideInSettingsIni() {
+        guard !isGameRunning else {
+            alertMessage = "Cannot modify settings.ini while the game or Wine is running."
+            return
+        }
+        var updated = currentSettingsIni
+        updated.presentFilter = "default"
+        do {
+            let backup = try SettingsIniManager.writeAtomically(
+                values: updated,
+                to: config.settingsIniPath,
+                isGameRunning: isGameRunning
+            )
+            refreshSettingsIni()
+            runHealthCheck(showSheet: false)
+            statusBanner = backup != nil
+                ? "Set present_filter = default in settings.ini (backup: \(backup!.lastPathComponent))."
+                : "Set present_filter = default in settings.ini."
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    private static func migrateLegacyConfig() -> LaunchConfig? {
+        for key in legacyConfigDefaultsKeys {
+            if let data = UserDefaults.standard.data(forKey: key),
+               let decoded = try? JSONDecoder().decode(LaunchConfig.self, from: data) {
+                return decoded
+            }
+        }
+        return nil
     }
 
     func setSeasonalThemePreference(_ preference: SeasonalThemePreference) {
@@ -230,8 +276,15 @@ final class AppState {
     }
 
     func applyRecommendedForThisMac() {
-        selectPreset(macProfile.recommendedPreset)
-        statusBanner = "Applied \(macProfile.recommendedPreset.displayName) for \(macProfile.chipBrand) (\(macProfile.memoryGB) GB)."
+        var tierConfig = LaunchConfig.forThisMac(profile: macProfile, base: config)
+        if macProfile.recommendedPreset == .smoothCrisp {
+            tierConfig.preset = .smoothCrisp
+        }
+        withAnimation(.easeInOut(duration: 0.18)) {
+            config = tierConfig
+        }
+        saveConfig()
+        statusBanner = "Applied \(macProfile.recommendedPreset.displayName) (\(macProfile.tierLabel)) for \(macProfile.chipBrand) (\(macProfile.memoryGB) GB)."
     }
 
     func setBetterDisplayIntegration(_ enabled: Bool) {
@@ -308,7 +361,7 @@ final class AppState {
         reset.skipComputeHashes = ""
         reset.enableBinaryArchive = false
         reset.upstreamCanonicalSpans = false
-        reset.keymapLayout = .xbox
+        reset.keymapLayout = .auto
         withAnimation(.easeInOut(duration: 0.18)) {
             config = reset
         }
@@ -626,10 +679,17 @@ final class AppState {
         }
         let currentConfig = config
         let supportedFlags = discovery.supportedFlags
+        let currentIni = currentSettingsIni
+        let commit = discovery.winMacCommit
         Task { [weak self] in
             guard let self else { return }
             self.isRunningHealthCheck = true
-            let report = await PresetHealthCheckService.run(config: currentConfig, supportedFlags: supportedFlags)
+            let report = await PresetHealthCheckService.run(
+                config: currentConfig,
+                supportedFlags: supportedFlags,
+                settingsIniValues: currentIni,
+                backendCommit: commit
+            )
             self.healthCheckReport = report
             self.isRunningHealthCheck = false
             if report.hasFailures {

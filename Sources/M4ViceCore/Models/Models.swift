@@ -6,7 +6,9 @@ public enum PresetID: String, CaseIterable, Identifiable, Codable, Sendable {
     case detailed
     case fullPerformance
     case aliveFast
+    case forThisMac
     case smoothCrisp
+    case calmTrees
     case ab1FGHitchSkip
     case ab2TexHeapCache
     case ab3WaitForCull
@@ -24,7 +26,9 @@ public enum PresetID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .detailed: "Detailed"
         case .fullPerformance: "Full Performance"
         case .aliveFast: "Alive Fast (720p Clean)"
-        case .smoothCrisp: "Smooth Crisp (720p MetalFX)"
+        case .forThisMac: "For This Mac"
+        case .smoothCrisp: "For M4 Mac"
+        case .calmTrees: "M4 Mac Performance"
         case .ab1FGHitchSkip: "AB-1: FG Hitch Skip"
         case .ab2TexHeapCache: "AB-2: Tex Heap Cache"
         case .ab3WaitForCull: "AB-3: Wait For Cull"
@@ -42,7 +46,9 @@ public enum PresetID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .detailed: "Draft (unverified) · 936p · metalfx · higher density · cull=0 · governor=0"
         case .fullPerformance: "Draft (unverified) · 720p · linear · lighter crowds/draw · cull=0 · governor=0"
         case .aliveFast: "Baseline · 720p · Retina OFF · linear · xbox · governor=0"
-        case .smoothCrisp: "Baseline + metalfx scaling · 720p · keeps A/B flags"
+        case .forThisMac: "Auto-tuned for your Mac's chip & unified memory (M4 16 GB verified golden preset)"
+        case .smoothCrisp: "Verified on M4 16 GB · 720p MetalFX · 0.60/0.40/0.40 · cull=0 (locked 50 FPS golden preset)"
+        case .calmTrees: "720p MetalFX · 0.50/0.30/0.30 · cull=1 (lower hitches & calm distant foliage; ~5 fewer real FPS)"
         case .ab1FGHitchSkip: "Baseline + WINMAC_METALFX_FG_HITCH_SKIP=1 only"
         case .ab2TexHeapCache: "Baseline + WINMAC_METAL_TEX_HEAP_CACHE=1 only"
         case .ab3WaitForCull: "Baseline + WINMAC_WAIT_FOR_CULL=1 only"
@@ -60,7 +66,9 @@ public enum PresetID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .detailed: "Detailed"
         case .fullPerformance: "Full Performance"
         case .aliveFast: "Baseline Clean"
-        case .smoothCrisp: "MetalFX 720p"
+        case .forThisMac: "For This Mac"
+        case .smoothCrisp: "For M4 Mac"
+        case .calmTrees: "M4 Mac Performance"
         case .ab1FGHitchSkip: "Lab: Hitch Skip"
         case .ab2TexHeapCache: "Lab: Texture Cache"
         case .ab3WaitForCull: "Lab: Cull Sync"
@@ -78,7 +86,9 @@ public enum PresetID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .detailed: "936p · metalfx · draft (unverified)"
         case .fullPerformance: "720p · lighter world · draft (unverified)"
         case .aliveFast: "720p · linear · baseline"
-        case .smoothCrisp: "720p · metalfx · keeps A/B flags"
+        case .forThisMac: "Auto-tuned for your chip & unified memory"
+        case .smoothCrisp: "720p · metalfx · 0.60/0.40/0.40 · cull=0 (golden 50 FPS)"
+        case .calmTrees: "720p · metalfx · 0.50/0.30/0.30 · cull=1 (lower hitches / calm foliage)"
         case .ab1FGHitchSkip: "FG hitch skip only"
         case .ab2TexHeapCache: "Texture heap cache only"
         case .ab3WaitForCull: "Wait for cull sync"
@@ -94,9 +104,12 @@ public enum PresetID: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 
     public var isVerifiedReceipt: Bool {
-        self == .balanced936p || self == .balancedPerformance
+        self == .balanced936p || self == .balancedPerformance || self == .smoothCrisp
     }
 
+    public static let m4RecommendedPresets: [PresetID] = [
+        .smoothCrisp, .calmTrees
+    ]
     public static let officialPresets: [PresetID] = [
         .balanced936p, .balancedPerformance, .detailed, .fullPerformance
     ]
@@ -112,7 +125,9 @@ public enum PresetID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .detailed: "detailed-draft"
         case .fullPerformance: "full-performance-draft"
         case .aliveFast: "baseline-720p"
+        case .forThisMac: "for-this-mac"
         case .smoothCrisp: "smooth-crisp-720p-metalfx"
+        case .calmTrees: "calm-trees-720p"
         case .ab1FGHitchSkip: "ab1-fg-hitch-skip"
         case .ab2TexHeapCache: "ab2-tex-heap-cache"
         case .ab3WaitForCull: "ab3-wait-for-cull"
@@ -286,9 +301,9 @@ public enum KeymapLayout: String, CaseIterable, Identifiable, Codable, Sendable 
 
     public var label: String {
         switch self {
-        case .auto: "Auto (Backend Default)"
-        case .xbox: "Xbox (pre-PR #21 · F8 release)"
-        case .pc: "PC (WASD + Mouse)"
+        case .auto: "Auto (Recommended · pc + WINMAC_ONE_PAD=1)"
+        case .xbox: "Xbox (pre-PR #21 · F8 · sets WINMAC_ONE_PAD=0)"
+        case .pc: "PC (WASD + Mouse · WINMAC_ONE_PAD=1)"
         case .legacy: "Legacy"
         }
     }

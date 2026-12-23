@@ -199,7 +199,7 @@ struct M4ViceCoreTests {
         let cmd = cfg.buildShellCommand(logTag: "20261223-test-alive")
         #expect(cmd.contains("WINMAC_GAME_EXE='\(DiscoveredCapabilities.defaultGameExePath)'"))
         #expect(cmd.contains("tools/macos/play-logged.sh 20261223-test-alive"))
-        #expect(cmd.hasPrefix("cd \(DiscoveredCapabilities.winMacRepoPath) && "))
+        #expect(cmd.hasPrefix("cd \(cfg.winMacRepoPath) && "))
     }
 
     @Test("Keymap defaults to xbox on Alive Fast, stays omitted on Auto, and respects backend support")
@@ -317,12 +317,15 @@ struct M4ViceCoreTests {
     @Test("For This Mac hardware detection falls back safely on unrecognized Macs")
     func forThisMacDetectionAndFallback() {
         let m4 = MacHardwareDetector.recommend(chipBrand: "Apple M4", memoryGB: 16)
-        #expect(m4.recommendedPreset == .balanced936p)
+        #expect(m4.recommendedPreset == .smoothCrisp)
+        #expect(m4.fallbackPreset == .calmTrees)
+        #expect(m4.tierLabel == "Verified on M4 16 GB")
         #expect(m4.badgeText == "Apple M4 · 16 GB")
         #expect(m4.isFallback == false)
 
         let lowMem = MacHardwareDetector.recommend(chipBrand: "Apple M2", memoryGB: 8)
-        #expect(lowMem.recommendedPreset == .fullPerformance)
+        #expect(lowMem.recommendedPreset == .forThisMac)
+        #expect(lowMem.tierLabel == "8 GB Safe Fallback")
         #expect(lowMem.isFallback == false)
 
         let unknown = MacHardwareDetector.recommend(chipBrand: "Unknown CPU", memoryGB: 0)
@@ -448,7 +451,7 @@ struct M4ViceCoreTests {
         #expect(env["WINMAC_OUTPUT"] == "1280x720")
         #expect(env["WINMAC_METAL_RETINA"] == "0")
         #expect(env["WINMAC_METAL_PRESENT_FILTER"] == "metalfx")
-        #expect(env["WINMAC_KEYMAP"] == "xbox")
+        #expect(env["WINMAC_KEYMAP"] == nil) // auto -> play-main-mac.sh selects pc + WINMAC_ONE_PAD=1
         #expect(env["WINMAC_METAL_GOVERNOR"] == "0")
         #expect(env["WINMAC_DRAIN_BEFORE"] == nil)
         #expect(env["WINMAC_METALFX_FG_HITCH_SKIP"] == "1")
@@ -647,13 +650,13 @@ struct M4ViceCoreTests {
     @Test("For This Mac <=8 GB, M1 Air, translated, and unknown fallbacks report limited memory headroom and allow manual override")
     func hardwareFallbackAndManualOverride() {
         let m4 = MacHardwareDetector.recommend(chipBrand: "Apple M4", memoryGB: 16, physicalCores: 10, logicalCores: 10)
-        #expect(m4.recommendedPreset == .balanced936p)
-        #expect(m4.fallbackPreset == .balancedPerformance)
+        #expect(m4.recommendedPreset == .smoothCrisp)
+        #expect(m4.fallbackPreset == .calmTrees)
         #expect(m4.hasLimitedMemoryHeadroom == false)
 
         let air8 = MacHardwareDetector.recommend(chipBrand: "Apple M1", memoryGB: 8, cpuFamily: 0x1B58_8BB3, physicalCores: 8, logicalCores: 8)
-        #expect(air8.recommendedPreset == .fullPerformance)
-        #expect(air8.fallbackPreset == .balancedPerformance)
+        #expect(air8.recommendedPreset == .forThisMac)
+        #expect(air8.fallbackPreset == .calmTrees)
         #expect(air8.hasLimitedMemoryHeadroom == true)
         #expect(air8.reason.lowercased().contains("limited memory headroom"))
 
@@ -786,6 +789,235 @@ struct M4ViceCoreTests {
         #expect(report.items.first(where: { $0.id == "backend" })?.status == .fail)
         #expect(report.items.first(where: { $0.id == "guardrails" })?.status == .warning)
         #expect(report.items.first(where: { $0.id == "backups" })?.status == .pass)
+    }
+
+    @Test("Legacy v6 JSON migration preserves repo, saves, settingsIni, preset, and presentFilter when new keys are absent")
+    func legacyV6ConfigMigrationPreservesFields() throws {
+        let fixture = """
+        {
+          "preset": "custom",
+          "winMacRepoPath": "/Users/ss/WinMac-M4",
+          "savesPath": "/Users/ss/Library/Application Support/WinMac/Saves/7952987A/saves",
+          "settingsIniPath": "/Users/ss/Library/Application Support/WinMac/Saves/7952987A/settings.ini",
+          "presentFilter": "metalfx",
+          "outputResolution": "1664x936",
+          "drawScale": 0.6,
+          "crowdDensity": 0.4,
+          "trafficDensity": 0.4
+        }
+        """
+        let decoded = try JSONDecoder().decode(LaunchConfig.self, from: Data(fixture.utf8))
+        #expect(decoded.preset == .custom)
+        #expect(decoded.winMacRepoPath == "/Users/ss/WinMac-M4")
+        #expect(decoded.savesPath == "/Users/ss/Library/Application Support/WinMac/Saves/7952987A/saves")
+        #expect(decoded.settingsIniPath == "/Users/ss/Library/Application Support/WinMac/Saves/7952987A/settings.ini")
+        #expect(decoded.presentFilter == .metalfx)
+        #expect(decoded.disableDoFAndHeatHaze == false)
+    }
+
+    @Test("WinMac-M4 (54821e1) emits exact env vars for Smooth Crisp (cull=0) and Calm Trees (cull=1)")
+    func winMacM4RecommendedPresetsEnv() {
+        var m4Flags = DiscoveredCapabilities.verifiedFlagNames
+        m4Flags.insert("WINMAC_METAL_GOVERNOR")
+        m4Flags.insert("WINMAC_WAIT_FOR_CULL")
+        m4Flags.insert("WINMAC_METAL_SINGLE_CLAMP")
+        m4Flags.insert("WINMAC_METAL_TARGET_EVICT_ANY")
+        m4Flags.insert("WINMAC_WIRE_OVERLAY")
+
+        let smooth = LaunchConfig.preset(.smoothCrisp)
+        let sEnv = Dictionary(uniqueKeysWithValues: smooth.buildEnvironment(supportedFlags: m4Flags))
+        #expect(sEnv["WINMAC_SET"] == "16gb")
+        #expect(sEnv["WINMAC_METAL_GOVERNOR"] == "0")
+        #expect(sEnv["WINMAC_OUTPUT"] == "1280x720")
+        #expect(sEnv["WINMAC_METAL_RETINA"] == "0")
+        #expect(sEnv["WINMAC_METAL_PRESENT_FILTER"] == "metalfx")
+        #expect(sEnv["WINMAC_DRAW_SCALE"] == "0.60")
+        #expect(sEnv["WINMAC_CROWD_DENSITY"] == "0.40")
+        #expect(sEnv["WINMAC_TRAFFIC_DENSITY"] == "0.40")
+        #expect(sEnv["WINMAC_METAL_SINGLE_CLAMP"] == "1")
+        #expect(sEnv["WINMAC_METAL_TARGET_EVICT_ANY"] == nil) // Default ON (1) omitted on upstream main
+        #expect(sEnv["WINMAC_WAIT_FOR_CULL"] == "0")
+        #expect(sEnv["WINMAC_DRAIN_BEFORE"] == nil)
+        #expect(sEnv["WINMAC_KEYMAP"] == nil)
+        #expect(sEnv["WINMAC_METAL_CACHE"] == nil)
+        #expect(sEnv["PIXELRUSH_BINARY_ARCHIVE"] == nil)
+
+        let calm = LaunchConfig.preset(.calmTrees)
+        let cEnv = Dictionary(uniqueKeysWithValues: calm.buildEnvironment(supportedFlags: m4Flags))
+        #expect(cEnv["WINMAC_SET"] == "16gb")
+        #expect(cEnv["WINMAC_METAL_GOVERNOR"] == "0")
+        #expect(cEnv["WINMAC_OUTPUT"] == "1280x720")
+        #expect(cEnv["WINMAC_METAL_RETINA"] == "0")
+        #expect(cEnv["WINMAC_METAL_PRESENT_FILTER"] == "metalfx")
+        #expect(cEnv["WINMAC_DRAW_SCALE"] == "0.50")
+        #expect(cEnv["WINMAC_CROWD_DENSITY"] == "0.30")
+        #expect(cEnv["WINMAC_TRAFFIC_DENSITY"] == "0.30")
+        #expect(cEnv["WINMAC_METAL_SINGLE_CLAMP"] == "1")
+        #expect(cEnv["WINMAC_METAL_TARGET_EVICT_ANY"] == nil) // Default ON (1) omitted on upstream main
+        #expect(cEnv["WINMAC_WAIT_FOR_CULL"] == "1")
+        #expect(cEnv["WINMAC_DRAIN_BEFORE"] == nil)
+        #expect(cEnv["WINMAC_KEYMAP"] == nil)
+        #expect(BenchScorer.inferPresetTitle(fromLogFileName: "20261223-220000-calm-trees-720p.log") == PresetID.calmTrees.title)
+    }
+
+    @Test("PresetHealthCheckService warns on settings.ini present_filter conflict and legacy WinMac-16GB backend")
+    func healthCheckSettingsIniAndLegacyBackendWarnings() {
+        var cfg = LaunchConfig.preset(.smoothCrisp)
+        cfg.winMacRepoPath = "/Users/demo/WinMac-16GB"
+        cfg.presentFilter = .metalfx
+
+        let conflictIni = SettingsIniValues(presentFilter: "linear")
+        let conflictReport = PresetHealthCheckService.runSync(
+            config: cfg,
+            supportedFlags: DiscoveredCapabilities.verifiedFlagNames,
+            homeDirectory: "/Users/demo",
+            settingsIniValues: conflictIni,
+            backendCommit: "c5e5aa9"
+        )
+        #expect(conflictReport.items.first(where: { $0.id == "settings-ini-override" })?.status == .warning)
+        #expect(conflictReport.items.first(where: { $0.id == "backend-compat" })?.status == .warning)
+
+        let cleanIni = SettingsIniValues(presentFilter: "default")
+        var m4Flags = DiscoveredCapabilities.verifiedFlagNames
+        m4Flags.insert("WINMAC_WAIT_FOR_CULL")
+        cfg.winMacRepoPath = "/Users/demo/WinMac-M4"
+        let cleanReport = PresetHealthCheckService.runSync(
+            config: cfg,
+            supportedFlags: m4Flags,
+            homeDirectory: "/Users/demo",
+            settingsIniValues: cleanIni,
+            backendCommit: "54821e1"
+        )
+        #expect(cleanReport.items.first(where: { $0.id == "settings-ini-override" })?.status == .pass)
+        #expect(cleanReport.items.first(where: { $0.id == "backend-compat" }) == nil)
+    }
+
+    @Test("Golden M4 50 FPS preset env vars stay locked verbatim (zero silent drift)")
+    func goldenM4PresetEnvLocked() {
+        var m4Flags = DiscoveredCapabilities.verifiedFlagNames
+        m4Flags.insert("WINMAC_METAL_GOVERNOR")
+        m4Flags.insert("WINMAC_WAIT_FOR_CULL")
+        m4Flags.insert("WINMAC_METAL_SINGLE_CLAMP")
+        m4Flags.insert("WINMAC_METAL_TARGET_EVICT_ANY")
+        m4Flags.insert("WINMAC_WIRE_OVERLAY")
+
+        let cfg = LaunchConfig.preset(.smoothCrisp)
+        let env = Dictionary(uniqueKeysWithValues: cfg.buildEnvironment(supportedFlags: m4Flags))
+
+        let expected: [String: String] = [
+            "WINMAC_SET": "16gb",
+            "WINMAC_METAL_GOVERNOR": "0",
+            "WINMAC_OUTPUT": "1280x720",
+            "WINMAC_DRAW_SCALE": "0.60",
+            "WINMAC_CROWD_DENSITY": "0.40",
+            "WINMAC_TRAFFIC_DENSITY": "0.40",
+            "WINMAC_METAL_RETINA": "0",
+            "WINMAC_FIDELITYFX_METALFX": "temporal",
+            "WINMAC_METALFX_FG": "1",
+            "WINMAC_METALFX_FG_CLEAN": "1",
+            "WINMAC_METAL_PRESENT_FILTER": "metalfx",
+            "WINMAC_METAL_FPS_OVERLAY": "1",
+            "WINMAC_METAL_HUD_SCALE": "2",
+            "WINMAC_METAL_HITCH_MS": "100",
+            "WINMAC_WAIT_FOR_CULL": "0",
+            "WINMAC_METAL_SINGLE_CLAMP": "1",
+            "WINMAC_KEYS": "20:Enter,30:Enter,40:Enter",
+            "PIXELRUSH_SHADER_STATUS": "1",
+        ]
+        for (k, v) in expected {
+            #expect(env[k] == v, "Golden flag drifted: \(k) expected \(v), got \(env[k] ?? "<nil>")")
+        }
+        #expect(env["WINMAC_KEYMAP"] == nil) // auto -> play-main-mac.sh selects pc + WINMAC_ONE_PAD=1
+        #expect(env["WINMAC_DRAIN_BEFORE"] == nil)
+        #expect(env["WINMAC_METAL_CACHE"] == nil)
+        #expect(env["PIXELRUSH_BINARY_ARCHIVE"] == nil)
+        #expect(env["WINMAC_METAL_TARGET_EVICT_ANY"] == nil) // Default ON (1) on WinMac-M4
+    }
+
+    @Test("Preset display names, For This Mac RAM tiers, and legacy Codable decoding match spec")
+    func forThisMacDisplayNamesAndAllRAMTiers() throws {
+        #expect(PresetID.smoothCrisp.title == "For M4 Mac")
+        #expect(PresetID.smoothCrisp.displayName == "For M4 Mac")
+        #expect(PresetID.calmTrees.title == "M4 Mac Performance")
+        #expect(PresetID.calmTrees.displayName == "M4 Mac Performance")
+        #expect(PresetID.forThisMac.title == "For This Mac")
+        #expect(PresetID.forThisMac.displayName == "For This Mac")
+        // Dashboard Recommended row shows exactly the 2 M4 cards (For This Mac stays in Graphics & Presets banner)
+        #expect(PresetID.m4RecommendedPresets == [.smoothCrisp, .calmTrees])
+
+        // 8 GB safe fallback
+        let p8 = MacHardwareDetector.recommend(chipBrand: "Apple M1", memoryGB: 8)
+        let c8 = LaunchConfig.forThisMac(profile: p8)
+        #expect(c8.outputResolution == "1280x720")
+        #expect(c8.presentFilter == .metalfx)
+        #expect(c8.drawScale == 0.50)
+        #expect(c8.crowdDensity == 0.30)
+        #expect(c8.trafficDensity == 0.30)
+        #expect(c8.fixBlinkingTrees == false)
+        #expect(c8.keymapLayout == .auto)
+
+        // 16 GB M4 vs other 16 GB Apple Silicon
+        let p16M4 = MacHardwareDetector.recommend(chipBrand: "Apple M4", memoryGB: 16)
+        #expect(p16M4.tierLabel == "Verified on M4 16 GB")
+        let c16 = LaunchConfig.forThisMac(profile: p16M4)
+        #expect(c16.outputResolution == "1280x720")
+        #expect(c16.drawScale == 0.60)
+        #expect(c16.crowdDensity == 0.40)
+        #expect(c16.trafficDensity == 0.40)
+        #expect(c16.fixBlinkingTrees == false)
+        #expect(c16.keymapLayout == .auto)
+
+        let p16M3 = MacHardwareDetector.recommend(chipBrand: "Apple M3", memoryGB: 16)
+        #expect(p16M3.tierLabel == "Auto-Tuned (16 GB)")
+
+        // 24-32 GB tier
+        let p24 = MacHardwareDetector.recommend(chipBrand: "Apple M4 Pro", memoryGB: 24)
+        let c24 = LaunchConfig.forThisMac(profile: p24)
+        #expect(c24.outputResolution == "1664x936")
+        #expect(c24.presentFilter == .metalfx)
+        #expect(c24.metalRetina == false)
+        #expect(c24.drawScale == 0.60)
+        #expect(c24.crowdDensity == 0.40)
+        #expect(c24.trafficDensity == 0.40)
+        #expect(c24.fixBlinkingTrees == false)
+        #expect(c24.raysMode == .off)
+
+        // 36 GB+ tier
+        let p36 = MacHardwareDetector.recommend(chipBrand: "Apple M4 Max", memoryGB: 36)
+        let c36 = LaunchConfig.forThisMac(profile: p36)
+        #expect(c36.outputResolution == "1920x1080")
+        #expect(c36.presentFilter == .metalfx)
+        #expect(c36.metalRetina == false)
+        #expect(c36.drawScale == 0.70)
+        #expect(c36.crowdDensity == 0.50)
+        #expect(c36.trafficDensity == 0.50)
+        #expect(c36.fixBlinkingTrees == true)
+        #expect(c36.raysMode == .off)
+
+        // Codable backward compatibility for raw values
+        let decSmooth = try JSONDecoder().decode(LaunchConfig.self, from: Data(#"{"preset":"smoothCrisp","winMacRepoPath":"/Users/ss/WinMac-M4"}"#.utf8))
+        #expect(decSmooth.preset == .smoothCrisp)
+        #expect(decSmooth.winMacRepoPath == "/Users/ss/WinMac-M4")
+        let decCalm = try JSONDecoder().decode(LaunchConfig.self, from: Data(#"{"preset":"calmTrees","winMacRepoPath":"/Users/ss/WinMac-M4"}"#.utf8))
+        #expect(decCalm.preset == .calmTrees)
+        #expect(decCalm.winMacRepoPath == "/Users/ss/WinMac-M4")
+    }
+
+    @Test("WinMacDiscovery BSD-safe git grep discovers WinMac-M4 flags directly")
+    func winMacDiscoveryFindsM4Flags() {
+        let m4Path = DiscoveredCapabilities.defaultM4RepoPath
+        guard FileManager.default.fileExists(atPath: m4Path + "/.git") else { return }
+        let found = WinMacDiscovery.scanSupportedFlags(repoPath: m4Path)
+        for required in [
+            "WINMAC_OUTPUT",
+            "WINMAC_WAIT_FOR_CULL",
+            "WINMAC_METAL_SINGLE_CLAMP",
+            "WINMAC_METAL_TARGET_EVICT_ANY",
+            "WINMAC_METAL_GOVERNOR",
+            "WINMAC_WIRE_OVERLAY",
+        ] {
+            #expect(found.contains(required), "WinMacDiscovery missed flag on WinMac-M4: \(required)")
+        }
     }
 
     @Test("tools/macos/score-bench.sh ignores FPS_SAMPLE and SHADER_SAMPLE cleanly")

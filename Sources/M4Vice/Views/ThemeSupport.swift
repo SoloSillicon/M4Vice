@@ -101,6 +101,7 @@ struct HealthCheckResultsView: View {
     let report: HealthCheckReport?
     let isRunning: Bool
     let theme: SeasonalTheme
+    var onFixPresentFilter: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -138,6 +139,14 @@ struct HealthCheckResultsView: View {
                                 Text("Fix: \(fix)")
                                     .font(.caption)
                                     .foregroundStyle(item.status == .fail ? Color.m4SunsetCoral : Color.m4WarmCandlelight)
+                            }
+                            if item.id == "settings-ini-override", item.status == .warning, let onFixPresentFilter {
+                                Button("Set present_filter = default") {
+                                    onFixPresentFilter()
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .padding(.top, 2)
                             }
                         }
                         Spacer(minLength: 0)
@@ -205,7 +214,8 @@ struct HealthCheckSheet: View {
             HealthCheckResultsView(
                 report: state.healthCheckReport,
                 isRunning: state.isRunningHealthCheck,
-                theme: theme
+                theme: theme,
+                onFixPresentFilter: { state.clearPresentFilterOverrideInSettingsIni() }
             )
 
             HStack {

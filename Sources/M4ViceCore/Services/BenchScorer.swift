@@ -186,8 +186,14 @@ public enum BenchScorer {
         if lower.contains("full-performance-draft") {
             return PresetID.fullPerformance.title
         }
+        if lower.contains("for-this-mac") {
+            return PresetID.forThisMac.title
+        }
         if lower.contains("smooth-crisp-720p-metalfx") || lower.contains("smooth-crisp") {
             return PresetID.smoothCrisp.title
+        }
+        if lower.contains("calm-trees-720p") || lower.contains("calm-trees") {
+            return PresetID.calmTrees.title
         }
         if lower.contains("ab1-fg-hitch-skip") {
             return PresetID.ab1FGHitchSkip.title

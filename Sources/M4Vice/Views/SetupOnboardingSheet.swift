@@ -279,7 +279,8 @@ struct SetupOnboardingSheet: View {
                 HealthCheckResultsView(
                     report: state.healthCheckReport,
                     isRunning: state.isRunningHealthCheck,
-                    theme: theme
+                    theme: theme,
+                    onFixPresentFilter: { state.clearPresentFilterOverrideInSettingsIni() }
                 )
                 HStack {
                     Spacer()

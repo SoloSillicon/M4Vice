@@ -11,6 +11,7 @@ public struct MacHardwareProfile: Sendable, Equatable {
     public let recommendedPreset: PresetID
     public let fallbackPreset: PresetID
     public let hasLimitedMemoryHeadroom: Bool
+    public let tierLabel: String
     public let reason: String
     public let isFallback: Bool
 
@@ -31,6 +32,7 @@ public struct MacHardwareProfile: Sendable, Equatable {
         recommendedPreset: PresetID,
         fallbackPreset: PresetID = .balancedPerformance,
         hasLimitedMemoryHeadroom: Bool = false,
+        tierLabel: String = "",
         reason: String,
         isFallback: Bool
     ) {
@@ -43,6 +45,20 @@ public struct MacHardwareProfile: Sendable, Equatable {
         self.recommendedPreset = recommendedPreset
         self.fallbackPreset = fallbackPreset
         self.hasLimitedMemoryHeadroom = hasLimitedMemoryHeadroom
+        if tierLabel.isEmpty {
+            let isM4 = chipBrand.lowercased().contains("m4")
+            if memoryGB > 0 && memoryGB <= 12 {
+                self.tierLabel = "8 GB Safe Fallback"
+            } else if memoryGB == 16 && isM4 {
+                self.tierLabel = "Verified on M4 16 GB"
+            } else if memoryGB > 0 {
+                self.tierLabel = "Auto-Tuned (\(memoryGB) GB)"
+            } else {
+                self.tierLabel = "Safe Fallback"
+            }
+        } else {
+            self.tierLabel = tierLabel
+        }
         self.reason = reason
         self.isFallback = isFallback
     }
@@ -124,10 +140,28 @@ public enum MacHardwareDetector {
                 physicalCores: physicalCores,
                 logicalCores: logicalCores,
                 isTranslated: false,
-                recommendedPreset: .fullPerformance,
-                fallbackPreset: .balancedPerformance,
+                recommendedPreset: .forThisMac,
+                fallbackPreset: .calmTrees,
                 hasLimitedMemoryHeadroom: true,
-                reason: "Limited memory headroom (\(memoryGB) GB): most conservative 720p profile selected to minimize swap risk. You can override manually.",
+                tierLabel: "8 GB Safe Fallback",
+                reason: "Limited memory headroom (\(memoryGB) GB): lowest safe 16gb 720p preset (0.50/0.30/0.30, cull=0). Use any preset to override manually.",
+                isFallback: false
+            )
+        }
+
+        if memoryGB >= 36 {
+            return MacHardwareProfile(
+                chipBrand: cleanChip,
+                memoryGB: memoryGB,
+                cpuFamily: cpuFamily,
+                physicalCores: physicalCores,
+                logicalCores: logicalCores,
+                isTranslated: false,
+                recommendedPreset: .forThisMac,
+                fallbackPreset: .calmTrees,
+                hasLimitedMemoryHeadroom: false,
+                tierLabel: "Auto-Tuned (\(memoryGB) GB)",
+                reason: "1920x1080 · MetalFX · Retina=0 · 0.70/0.50/0.50 · cull=1 · RAYS=0, fallback M4 Mac Performance.",
                 isFallback: false
             )
         }
@@ -140,10 +174,29 @@ public enum MacHardwareDetector {
                 physicalCores: physicalCores,
                 logicalCores: logicalCores,
                 isTranslated: false,
-                recommendedPreset: .balanced936p,
-                fallbackPreset: .balancedPerformance,
+                recommendedPreset: .forThisMac,
+                fallbackPreset: .calmTrees,
                 hasLimitedMemoryHeadroom: false,
-                reason: "Adaptive preset tested on M4 16 GB, tuned for \(memoryGB) GB Apple Silicon: starting with Balanced (936p), fallback Balanced Performance.",
+                tierLabel: "Auto-Tuned (\(memoryGB) GB)",
+                reason: "1664x936 · MetalFX · Retina=0 · 0.60/0.40/0.40 · cull=0 · RAYS=0, fallback M4 Mac Performance.",
+                isFallback: false
+            )
+        }
+
+        let isM4 = lower.contains("m4")
+        if isM4 {
+            return MacHardwareProfile(
+                chipBrand: cleanChip,
+                memoryGB: memoryGB,
+                cpuFamily: cpuFamily,
+                physicalCores: physicalCores,
+                logicalCores: logicalCores,
+                isTranslated: false,
+                recommendedPreset: .smoothCrisp,
+                fallbackPreset: .calmTrees,
+                hasLimitedMemoryHeadroom: false,
+                tierLabel: "Verified on M4 16 GB",
+                reason: "720p · MetalFX · 0.60/0.40/0.40 · cull=0 · verified 50 FPS, fallback M4 Mac Performance.",
                 isFallback: false
             )
         }
@@ -155,10 +208,11 @@ public enum MacHardwareDetector {
             physicalCores: physicalCores,
             logicalCores: logicalCores,
             isTranslated: false,
-            recommendedPreset: .balanced936p,
-            fallbackPreset: .balancedPerformance,
+            recommendedPreset: .forThisMac,
+            fallbackPreset: .calmTrees,
             hasLimitedMemoryHeadroom: false,
-            reason: "Adaptive preset tested on M4 16 GB for \(memoryGB) GB Apple Silicon: starting with Balanced (936p), fallback Balanced Performance.",
+            tierLabel: "Auto-Tuned (16 GB)",
+            reason: "720p · MetalFX · 0.60/0.40/0.40 · cull=0 · RAYS=0, fallback M4 Mac Performance.",
             isFallback: false
         )
     }

@@ -71,14 +71,206 @@ public struct LaunchConfig: Codable, Sendable, Equatable {
     public static let commonResolutions = ["1280x720", "1664x936", "1920x1080"]
     public static let defaultAutoEnterKeys = "20:Enter,30:Enter,40:Enter"
 
+    public init(
+        preset: PresetID,
+        useSixteenGBSet: Bool,
+        consoleProfile: ConsoleProfile,
+        raysMode: RaysMode,
+        resolutionMode: ResolutionMode,
+        outputResolution: String,
+        graphicsPreset: GraphicsPresetTier,
+        useRenderScale: Bool,
+        renderScale: Double,
+        skipProbeResolve: Bool,
+        skipComputeHashes: String,
+        drawScale: Double,
+        crowdDensity: Double,
+        trafficDensity: Double,
+        metalRetina: Bool,
+        frameGeneration: Bool,
+        frameGenerationClean: Bool,
+        upscaler: UpscalerMode,
+        presentFilter: PresentFilter,
+        fpsOverlay: Bool,
+        hudScale: Int,
+        hitchMS: Int,
+        residencyDetach: Bool,
+        residencyKeepMS: Int,
+        targetEvict: Bool,
+        aliasShare: Bool,
+        texMipDrop: Int,
+        fixBlinkingTrees: Bool,
+        autoEnterKeys: Bool,
+        customKeys: String,
+        enableShaderStatus: Bool,
+        enableBinaryArchive: Bool,
+        mouseSpeed: MouseSpeedOption,
+        keymapLayout: KeymapLayout,
+        buttonPromptStyle: ButtonPromptStyle,
+        upstreamWireOverlay: Bool,
+        upstreamTargetEvictAny: Bool,
+        upstreamMetalAspect16By9: Bool,
+        upstreamFGHitchSkip: Bool,
+        upstreamTexHeapCache: Bool,
+        disableDoFAndHeatHaze: Bool,
+        upstreamSingleClamp: Bool,
+        upstreamF16RNE: Bool,
+        upstreamUpscalerMode: String,
+        upstreamFrameRateCap: Int,
+        upstreamPrewarmOnly: Bool,
+        upstreamCanonicalSpans: Bool,
+        allowExperimentalFlags: Bool,
+        overheadMode: LaunchOverheadMode,
+        displaySwitchMode: DisplaySwitchMode,
+        targetDisplayModeNumber: Int,
+        restoreTarget: DisplayRestoreTarget,
+        autoBackupBeforeLaunch: Bool,
+        winMacRepoPath: String,
+        additionalBackends: [BackendProfile],
+        gameExePath: String,
+        savesPath: String,
+        settingsIniPath: String
+    ) {
+        self.preset = preset
+        self.useSixteenGBSet = useSixteenGBSet
+        self.consoleProfile = consoleProfile
+        self.raysMode = raysMode
+        self.resolutionMode = resolutionMode
+        self.outputResolution = outputResolution
+        self.graphicsPreset = graphicsPreset
+        self.useRenderScale = useRenderScale
+        self.renderScale = renderScale
+        self.skipProbeResolve = skipProbeResolve
+        self.skipComputeHashes = skipComputeHashes
+        self.drawScale = drawScale
+        self.crowdDensity = crowdDensity
+        self.trafficDensity = trafficDensity
+        self.metalRetina = metalRetina
+        self.frameGeneration = frameGeneration
+        self.frameGenerationClean = frameGenerationClean
+        self.upscaler = upscaler
+        self.presentFilter = presentFilter
+        self.fpsOverlay = fpsOverlay
+        self.hudScale = hudScale
+        self.hitchMS = hitchMS
+        self.residencyDetach = residencyDetach
+        self.residencyKeepMS = residencyKeepMS
+        self.targetEvict = targetEvict
+        self.aliasShare = aliasShare
+        self.texMipDrop = texMipDrop
+        self.fixBlinkingTrees = fixBlinkingTrees
+        self.autoEnterKeys = autoEnterKeys
+        self.customKeys = customKeys
+        self.enableShaderStatus = enableShaderStatus
+        self.enableBinaryArchive = enableBinaryArchive
+        self.mouseSpeed = mouseSpeed
+        self.keymapLayout = keymapLayout
+        self.buttonPromptStyle = buttonPromptStyle
+        self.upstreamWireOverlay = upstreamWireOverlay
+        self.upstreamTargetEvictAny = upstreamTargetEvictAny
+        self.upstreamMetalAspect16By9 = upstreamMetalAspect16By9
+        self.upstreamFGHitchSkip = upstreamFGHitchSkip
+        self.upstreamTexHeapCache = upstreamTexHeapCache
+        self.disableDoFAndHeatHaze = disableDoFAndHeatHaze
+        self.upstreamSingleClamp = upstreamSingleClamp
+        self.upstreamF16RNE = upstreamF16RNE
+        self.upstreamUpscalerMode = upstreamUpscalerMode
+        self.upstreamFrameRateCap = upstreamFrameRateCap
+        self.upstreamPrewarmOnly = upstreamPrewarmOnly
+        self.upstreamCanonicalSpans = upstreamCanonicalSpans
+        self.allowExperimentalFlags = allowExperimentalFlags
+        self.overheadMode = overheadMode
+        self.displaySwitchMode = displaySwitchMode
+        self.targetDisplayModeNumber = targetDisplayModeNumber
+        self.restoreTarget = restoreTarget
+        self.autoBackupBeforeLaunch = autoBackupBeforeLaunch
+        self.winMacRepoPath = winMacRepoPath
+        self.additionalBackends = additionalBackends
+        self.gameExePath = gameExePath
+        self.savesPath = savesPath
+        self.settingsIniPath = settingsIniPath
+    }
+
+    /// Resilient decoder so older SavedLaunchConfig payloads (e.g. v6 missing `disableDoFAndHeatHaze`)
+    /// preserve `winMacRepoPath`, `savesPath`, `settingsIniPath`, `preset`, and `presentFilter`
+    /// while filling defaults only for missing keys.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedPreset = (try? c.decodeIfPresent(PresetID.self, forKey: .preset)) ?? .smoothCrisp
+        let d = LaunchConfig.preset(decodedPreset)
+
+        let repo = try c.decodeIfPresent(String.self, forKey: .winMacRepoPath) ?? d.winMacRepoPath
+        let detected = WinMacDiscovery.detectSavesAndIni(for: repo)
+
+        self.preset = decodedPreset
+        self.useSixteenGBSet = try c.decodeIfPresent(Bool.self, forKey: .useSixteenGBSet) ?? d.useSixteenGBSet
+        self.consoleProfile = try c.decodeIfPresent(ConsoleProfile.self, forKey: .consoleProfile) ?? d.consoleProfile
+        self.raysMode = try c.decodeIfPresent(RaysMode.self, forKey: .raysMode) ?? d.raysMode
+        self.resolutionMode = try c.decodeIfPresent(ResolutionMode.self, forKey: .resolutionMode) ?? d.resolutionMode
+        self.outputResolution = try c.decodeIfPresent(String.self, forKey: .outputResolution) ?? d.outputResolution
+        self.graphicsPreset = try c.decodeIfPresent(GraphicsPresetTier.self, forKey: .graphicsPreset) ?? d.graphicsPreset
+        self.useRenderScale = try c.decodeIfPresent(Bool.self, forKey: .useRenderScale) ?? d.useRenderScale
+        self.renderScale = try c.decodeIfPresent(Double.self, forKey: .renderScale) ?? d.renderScale
+        self.skipProbeResolve = try c.decodeIfPresent(Bool.self, forKey: .skipProbeResolve) ?? d.skipProbeResolve
+        self.skipComputeHashes = try c.decodeIfPresent(String.self, forKey: .skipComputeHashes) ?? d.skipComputeHashes
+        self.drawScale = try c.decodeIfPresent(Double.self, forKey: .drawScale) ?? d.drawScale
+        self.crowdDensity = try c.decodeIfPresent(Double.self, forKey: .crowdDensity) ?? d.crowdDensity
+        self.trafficDensity = try c.decodeIfPresent(Double.self, forKey: .trafficDensity) ?? d.trafficDensity
+        self.metalRetina = try c.decodeIfPresent(Bool.self, forKey: .metalRetina) ?? d.metalRetina
+        self.frameGeneration = try c.decodeIfPresent(Bool.self, forKey: .frameGeneration) ?? d.frameGeneration
+        self.frameGenerationClean = try c.decodeIfPresent(Bool.self, forKey: .frameGenerationClean) ?? d.frameGenerationClean
+        self.upscaler = try c.decodeIfPresent(UpscalerMode.self, forKey: .upscaler) ?? d.upscaler
+        self.presentFilter = try c.decodeIfPresent(PresentFilter.self, forKey: .presentFilter) ?? d.presentFilter
+        self.fpsOverlay = try c.decodeIfPresent(Bool.self, forKey: .fpsOverlay) ?? d.fpsOverlay
+        self.hudScale = try c.decodeIfPresent(Int.self, forKey: .hudScale) ?? d.hudScale
+        self.hitchMS = try c.decodeIfPresent(Int.self, forKey: .hitchMS) ?? d.hitchMS
+        self.residencyDetach = try c.decodeIfPresent(Bool.self, forKey: .residencyDetach) ?? d.residencyDetach
+        self.residencyKeepMS = try c.decodeIfPresent(Int.self, forKey: .residencyKeepMS) ?? d.residencyKeepMS
+        self.targetEvict = try c.decodeIfPresent(Bool.self, forKey: .targetEvict) ?? d.targetEvict
+        self.aliasShare = try c.decodeIfPresent(Bool.self, forKey: .aliasShare) ?? d.aliasShare
+        self.texMipDrop = try c.decodeIfPresent(Int.self, forKey: .texMipDrop) ?? d.texMipDrop
+        self.fixBlinkingTrees = try c.decodeIfPresent(Bool.self, forKey: .fixBlinkingTrees) ?? d.fixBlinkingTrees
+        self.autoEnterKeys = try c.decodeIfPresent(Bool.self, forKey: .autoEnterKeys) ?? d.autoEnterKeys
+        self.customKeys = try c.decodeIfPresent(String.self, forKey: .customKeys) ?? d.customKeys
+        self.enableShaderStatus = try c.decodeIfPresent(Bool.self, forKey: .enableShaderStatus) ?? d.enableShaderStatus
+        self.enableBinaryArchive = try c.decodeIfPresent(Bool.self, forKey: .enableBinaryArchive) ?? d.enableBinaryArchive
+        self.mouseSpeed = try c.decodeIfPresent(MouseSpeedOption.self, forKey: .mouseSpeed) ?? d.mouseSpeed
+        self.keymapLayout = try c.decodeIfPresent(KeymapLayout.self, forKey: .keymapLayout) ?? d.keymapLayout
+        self.buttonPromptStyle = try c.decodeIfPresent(ButtonPromptStyle.self, forKey: .buttonPromptStyle) ?? d.buttonPromptStyle
+        self.upstreamWireOverlay = try c.decodeIfPresent(Bool.self, forKey: .upstreamWireOverlay) ?? d.upstreamWireOverlay
+        self.upstreamTargetEvictAny = try c.decodeIfPresent(Bool.self, forKey: .upstreamTargetEvictAny) ?? d.upstreamTargetEvictAny
+        self.upstreamMetalAspect16By9 = try c.decodeIfPresent(Bool.self, forKey: .upstreamMetalAspect16By9) ?? d.upstreamMetalAspect16By9
+        self.upstreamFGHitchSkip = try c.decodeIfPresent(Bool.self, forKey: .upstreamFGHitchSkip) ?? d.upstreamFGHitchSkip
+        self.upstreamTexHeapCache = try c.decodeIfPresent(Bool.self, forKey: .upstreamTexHeapCache) ?? d.upstreamTexHeapCache
+        self.disableDoFAndHeatHaze = try c.decodeIfPresent(Bool.self, forKey: .disableDoFAndHeatHaze) ?? false
+        self.upstreamSingleClamp = try c.decodeIfPresent(Bool.self, forKey: .upstreamSingleClamp) ?? d.upstreamSingleClamp
+        self.upstreamF16RNE = try c.decodeIfPresent(Bool.self, forKey: .upstreamF16RNE) ?? d.upstreamF16RNE
+        self.upstreamUpscalerMode = try c.decodeIfPresent(String.self, forKey: .upstreamUpscalerMode) ?? d.upstreamUpscalerMode
+        self.upstreamFrameRateCap = try c.decodeIfPresent(Int.self, forKey: .upstreamFrameRateCap) ?? d.upstreamFrameRateCap
+        self.upstreamPrewarmOnly = try c.decodeIfPresent(Bool.self, forKey: .upstreamPrewarmOnly) ?? d.upstreamPrewarmOnly
+        self.upstreamCanonicalSpans = try c.decodeIfPresent(Bool.self, forKey: .upstreamCanonicalSpans) ?? d.upstreamCanonicalSpans
+        self.allowExperimentalFlags = try c.decodeIfPresent(Bool.self, forKey: .allowExperimentalFlags) ?? d.allowExperimentalFlags
+        self.overheadMode = try c.decodeIfPresent(LaunchOverheadMode.self, forKey: .overheadMode) ?? d.overheadMode
+        self.displaySwitchMode = try c.decodeIfPresent(DisplaySwitchMode.self, forKey: .displaySwitchMode) ?? d.displaySwitchMode
+        self.targetDisplayModeNumber = try c.decodeIfPresent(Int.self, forKey: .targetDisplayModeNumber) ?? d.targetDisplayModeNumber
+        self.restoreTarget = try c.decodeIfPresent(DisplayRestoreTarget.self, forKey: .restoreTarget) ?? d.restoreTarget
+        self.autoBackupBeforeLaunch = try c.decodeIfPresent(Bool.self, forKey: .autoBackupBeforeLaunch) ?? d.autoBackupBeforeLaunch
+        self.winMacRepoPath = repo
+        self.additionalBackends = try c.decodeIfPresent([BackendProfile].self, forKey: .additionalBackends) ?? d.additionalBackends
+        self.gameExePath = try c.decodeIfPresent(String.self, forKey: .gameExePath) ?? d.gameExePath
+        self.savesPath = try c.decodeIfPresent(String.self, forKey: .savesPath) ?? detected.savesPath
+        self.settingsIniPath = try c.decodeIfPresent(String.self, forKey: .settingsIniPath) ?? detected.settingsIniPath
+    }
+
     public static func preset(_ id: PresetID, base: LaunchConfig? = nil) -> LaunchConfig {
-        let repo = base?.winMacRepoPath ?? DiscoveredCapabilities.winMacRepoPath
+        let repo = base?.winMacRepoPath ?? WinMacDiscovery.preferredDefaultRepoPath()
+        let detectedPaths = WinMacDiscovery.detectSavesAndIni(for: repo)
         let extraBackends = base?.additionalBackends ?? []
         let exe = base?.gameExePath ?? DiscoveredCapabilities.defaultGameExePath
-        let saves = base?.savesPath ?? DiscoveredCapabilities.defaultSavesPath
-        let ini = base?.settingsIniPath ?? DiscoveredCapabilities.defaultSettingsIniPath
+        let saves = base?.savesPath ?? detectedPaths.savesPath
+        let ini = base?.settingsIniPath ?? detectedPaths.settingsIniPath
         let mouse = base?.mouseSpeed ?? .keepDefault
-        let keymap = base?.keymapLayout ?? .xbox
+        let keymap = base?.keymapLayout ?? .auto
         let prompts = base?.buttonPromptStyle ?? .auto
         let overhead = base?.overheadMode ?? .minimizeToMenuBar
         let dispSwitch = base?.displaySwitchMode ?? .keepCurrent
@@ -258,7 +450,7 @@ public struct LaunchConfig: Codable, Sendable, Equatable {
         case .aliveFast:
             // Locked clean baseline: 720p, Retina OFF, linear, xbox keymap, governor=0 guard,
             // WINMAC_DRAIN_BEFORE=4fb41636 strictly OFF, all 3 A/B toggles OFF.
-            return make(
+            var cfg = make(
                 preset: .aliveFast,
                 resMode: .upstreamOutput,
                 outRes: "1280x720",
@@ -274,12 +466,27 @@ public struct LaunchConfig: Codable, Sendable, Equatable {
                 mipDrop: 0,
                 fixTrees: false
             )
+            cfg.keymapLayout = .xbox
+            return cfg
+        case .forThisMac:
+            return forThisMac(profile: MacHardwareDetector.detect(), base: base)
         case .smoothCrisp:
+            // LOCKED Golden 50 FPS preset ("For M4 Mac"):
+            // 1280x720, metalfx, draw=0.60, crowd=0.40, traffic=0.40, Retina OFF,
+            // WINMAC_WAIT_FOR_CULL=0 (4fb41636:cut), WINMAC_METAL_SINGLE_CLAMP=1,
+            // WINMAC_METAL_TARGET_EVICT_ANY=1, WINMAC_METAL_GOVERNOR=0, WINMAC_SET=16gb,
+            // WINMAC_KEYMAP unset (auto -> play-main-mac.sh uses pc + WINMAC_ONE_PAD=1).
             var cfg = preset(.aliveFast, base: base)
             cfg.preset = .smoothCrisp
-            cfg.presentFilter = .metalfx
             cfg.outputResolution = "1280x720"
-            cfg.keymapLayout = .xbox
+            cfg.drawScale = 0.60
+            cfg.crowdDensity = 0.40
+            cfg.trafficDensity = 0.40
+            cfg.metalRetina = false
+            cfg.presentFilter = .metalfx
+            cfg.upstreamSingleClamp = true
+            cfg.upstreamTargetEvictAny = true
+            cfg.keymapLayout = .auto
             cfg.fixBlinkingTrees = false
             // Preserve current A/B flags from base if provided
             if let base {
@@ -287,6 +494,17 @@ public struct LaunchConfig: Codable, Sendable, Equatable {
                 cfg.upstreamTexHeapCache = base.upstreamTexHeapCache
                 cfg.disableDoFAndHeatHaze = base.disableDoFAndHeatHaze
             }
+            return cfg
+        case .calmTrees:
+            // "M4 Mac Performance": same 720p MetalFX base with lighter 0.50/0.30/0.30 density
+            // and WINMAC_WAIT_FOR_CULL=1 (4fb41636, wait=true) for lower hitches & calm distant foliage.
+            var cfg = preset(.smoothCrisp, base: base)
+            cfg.preset = .calmTrees
+            cfg.drawScale = 0.50
+            cfg.crowdDensity = 0.30
+            cfg.trafficDensity = 0.30
+            cfg.keymapLayout = .auto
+            cfg.fixBlinkingTrees = true
             return cfg
         case .ab1FGHitchSkip:
             var cfg = preset(.aliveFast, base: base)
@@ -361,6 +579,51 @@ public struct LaunchConfig: Codable, Sendable, Equatable {
             copy.preset = .custom
             return copy
         }
+    }
+
+    /// Generates the auto-detected "For This Mac" preset across unified-memory tiers:
+    /// - `<= 12 GB` (8 GB class): lowest safe `16gb` 720p (`0.50/0.30/0.30`, `cull=0`)
+    /// - `16 GB`: exact locked golden 50 FPS preset (`1280x720`, `metalfx`, `0.60/0.40/0.40`, `cull=0`)
+    /// - `24–32 GB`: `1664x936`, `metalfx`, `Retina=0`, `0.60/0.40/0.40`, `cull=0`, `RAYS=0`
+    /// - `36 GB+`: `1920x1080`, `metalfx`, `Retina=0`, `0.70/0.50/0.50`, `cull=1`, `RAYS=0`
+    public static func forThisMac(profile: MacHardwareProfile, base: LaunchConfig? = nil) -> LaunchConfig {
+        var cfg = preset(.smoothCrisp, base: base)
+        cfg.preset = .forThisMac
+        cfg.useSixteenGBSet = true
+        cfg.raysMode = .off
+        cfg.metalRetina = false
+        cfg.presentFilter = .metalfx
+        cfg.upstreamSingleClamp = true
+        cfg.upstreamTargetEvictAny = true
+        cfg.keymapLayout = .auto
+
+        if profile.memoryGB > 0 && profile.memoryGB <= 12 {
+            cfg.outputResolution = "1280x720"
+            cfg.drawScale = 0.50
+            cfg.crowdDensity = 0.30
+            cfg.trafficDensity = 0.30
+            cfg.fixBlinkingTrees = false
+        } else if profile.memoryGB >= 36 {
+            cfg.outputResolution = "1920x1080"
+            cfg.drawScale = 0.70
+            cfg.crowdDensity = 0.50
+            cfg.trafficDensity = 0.50
+            cfg.fixBlinkingTrees = true
+        } else if profile.memoryGB >= 24 {
+            cfg.outputResolution = "1664x936"
+            cfg.drawScale = 0.60
+            cfg.crowdDensity = 0.40
+            cfg.trafficDensity = 0.40
+            cfg.fixBlinkingTrees = false
+        } else {
+            // 16 GB (or unrecognized fallback): exact locked golden 50 FPS preset
+            cfg.outputResolution = "1280x720"
+            cfg.drawScale = 0.60
+            cfg.crowdDensity = 0.40
+            cfg.trafficDensity = 0.40
+            cfg.fixBlinkingTrees = false
+        }
+        return cfg
     }
 
     public var resolutionSummary: String {
@@ -483,14 +746,14 @@ public struct LaunchConfig: Codable, Sendable, Equatable {
         }
 
         // Fix Blinking Distant Trees (Apple M4): prefer WINMAC_WAIT_FOR_CULL=1 if supported, else WINMAC_DRAIN_BEFORE=4fb41636.
-        // Official Keeper & Safe 57 FPS presets explicitly emit WINMAC_WAIT_FOR_CULL=0 on supported builds.
+        // Official presets, For M4 Mac (smoothCrisp), and For This Mac explicitly emit WINMAC_WAIT_FOR_CULL=0 when off.
         if fixBlinkingTrees {
             if supportedFlags.contains("WINMAC_WAIT_FOR_CULL") {
                 append("WINMAC_WAIT_FOR_CULL", "1")
             } else if supportedFlags.contains("WINMAC_DRAIN_BEFORE") {
                 append("WINMAC_DRAIN_BEFORE", DiscoveredCapabilities.drainBeforeMeshletHash)
             }
-        } else if preset.isOfficial && supportedFlags.contains("WINMAC_WAIT_FOR_CULL") {
+        } else if (preset.isOfficial || preset == .smoothCrisp || preset == .forThisMac) && supportedFlags.contains("WINMAC_WAIT_FOR_CULL") {
             append("WINMAC_WAIT_FOR_CULL", "0")
         }
 
