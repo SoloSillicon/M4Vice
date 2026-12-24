@@ -17,7 +17,7 @@
 
 # M4Vice
 
-A native macOS launcher for **WinMac-M4** (`54821e1`) on Apple Silicon, tuned around **Apple M4 (16 GB unified memory)** with **For This Mac** hardware-tier auto-detection, **For M4 Mac** (~50 FPS target), and **M4 Mac Performance** (lower hitches / calm foliage).
+A macOS SwiftUI launcher and preset optimizer for **WinMac-M4** (`54821e1`)—built for Apple Silicon Macs, and **specifically designed and tuned for the M4 MacBook Pro (16 GB)**.
 
 [Download v1.0.0 DMG](../../releases/tag/v1.0.0) · [Installation](#installation) · [Benchmarks](#benchmarks--screenshots) · [Compatibility](#mac-compatibility)
 
